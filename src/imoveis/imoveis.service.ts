@@ -2,8 +2,10 @@ import { Injectable, HttpException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
-import * as FormDataImport from 'form-data';
-const FormData = FormDataImport as any;
+//"import * as X from 'form-data'" com esModuleInterop embrulha o módulo CJS num objeto cujo construtor
+//real fica em ".default" — "new X()" falhava com "FormData is not a constructor". O import default
+//resolve o interop corretamente.
+import FormData from 'form-data';
 
 @Injectable()
 export class ImoveisService {
@@ -195,9 +197,13 @@ export class ImoveisService {
         return data;
     }
 
-    async uploadDespesaPdf(despesaId: string, file: Express.Multer.File, dataPagamentoStr: string, user: any) {
+    async uploadDespesaPdf(despesaId: string, file: Express.Multer.File | undefined, dataPagamentoStr: string, user: any) {
         const formData = new FormData();
-        formData.append('file', file.buffer, { filename: file.originalname || 'comprovante.pdf', contentType: file.mimetype });
+        //O comprovante é opcional na baixa financeira (decisão do usuário) — "file" chega undefined
+        //quando nenhum arquivo foi enviado, e não pode ser acessado incondicionalmente.
+        if (file) {
+            formData.append('file', file.buffer, { filename: file.originalname || 'comprovante.pdf', contentType: file.mimetype });
+        }
         if (dataPagamentoStr) {
             formData.append('dataPagamento', dataPagamentoStr);
         }

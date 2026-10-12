@@ -184,18 +184,19 @@ export class ImoveisController {
                 file: {
                     type: 'string',
                     format: 'binary',
+                    description: 'Arquivo do comprovante (opcional)'
                 },
                 dataPagamento: {
                     type: 'string',
                     format: 'date'
                 }
             },
-            required: ['file', 'dataPagamento']
+            required: ['dataPagamento']
         },
     })
     uploadDespesaPdf(
         @Param('id') despesaId: string,
-        @UploadedFile() file: Express.Multer.File,
+        @UploadedFile() file: Express.Multer.File | undefined,
         @Body('dataPagamento') dataPagamento: string,
         @Req() req: any
     ) {
