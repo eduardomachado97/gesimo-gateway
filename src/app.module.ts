@@ -11,6 +11,7 @@ import { ImoveisModule } from './imoveis/imoveis.module';
 import { IrrfModule } from './irrf/irrf.module';
 import { IndicesModule } from './indices/indices.module';
 import { RecibosModule } from './recibos/recibos.module';
+import { RepassesModule } from './repasses/repasses.module';
 import { LocatariosModule } from './locatarios/locatarios.module';
 import { ContasBancariasModule } from './contas-bancarias/contas-bancarias.module';
 import { AgendamentosModule } from './agendamentos/agendamentos.module';
@@ -30,6 +31,7 @@ import { JwtMiddleware } from './auth/jwt.middleware';
     IrrfModule,
     IndicesModule,
     RecibosModule,
+    RepassesModule,
     LocatariosModule,
     ContasBancariasModule,
     AgendamentosModule,
@@ -56,6 +58,7 @@ export class AppModule implements NestModule {
         'locadores',
         'locatarios',
         'recibos',
+        'repasses',
         'roles',
         'usuarios'
       );
