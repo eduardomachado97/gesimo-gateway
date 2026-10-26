@@ -3,7 +3,10 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
 
-//Proxy do Recibo de Aluguel, que vive no microsserviço de imóveis (mesma URL do módulo imoveis/irrf/indices)
+//Proxy dos dois Recibos de Aluguel (locador e locatário), que vivem no microsserviço de imóveis como
+//dois módulos distintos — RecibosLocadorModule e RecibosLocatarioModule — sob "recibos/locador" e
+//"recibos/locatario" (mesma URL base do módulo imoveis/irrf/indices). O gateway em si não precisa
+//dessa separação (é só um proxy fino, sem lógica de negócio), por isso continua num único módulo aqui.
 @Injectable()
 export class RecibosService {
     private baseUrl: string;
@@ -34,17 +37,17 @@ export class RecibosService {
         };
     }
 
-    async montarRecibo(params: { idImovel: string; idLocador: string; competencia: string }, user: any) {
+    async montarRecibo(publico: 'locador' | 'locatario', params: Record<string, string>, user: any) {
         const { data } = await firstValueFrom(
-            this.httpService.get(`${this.baseUrl}/aluguel`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
+            this.httpService.get(`${this.baseUrl}/${publico}/aluguel`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
         );
         return data;
     }
 
-    async baixarPdf(params: Record<string, string>, user: any): Promise<{ buffer: Buffer; nomeArquivo: string }> {
+    async baixarPdf(publico: 'locador' | 'locatario', params: Record<string, string>, user: any): Promise<{ buffer: Buffer; nomeArquivo: string }> {
         const response = await firstValueFrom(
             this.httpService
-                .get(`${this.baseUrl}/aluguel/pdf`, { headers: this.getHeaders(user), params, responseType: 'arraybuffer' })
+                .get(`${this.baseUrl}/${publico}/aluguel/pdf`, { headers: this.getHeaders(user), params, responseType: 'arraybuffer' })
                 .pipe(catchError(this.handleError))
         );
 
