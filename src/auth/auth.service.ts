@@ -33,6 +33,19 @@ export class AuthService {
     return data;
   }
 
+  async refresh(refreshToken: string) {
+    const { data } = await firstValueFrom(
+      this.httpService.post(`${this.targetUrl}/auth/refresh`, { refreshToken }).pipe(catchError(this.handleError)),
+    );
+    return data;
+  }
+
+  async logout(refreshToken: string) {
+    await firstValueFrom(
+      this.httpService.post(`${this.targetUrl}/auth/logout`, { refreshToken }).pipe(catchError(this.handleError)),
+    );
+  }
+
   async healthCheck() {
     try {
       const { data } = await firstValueFrom(
