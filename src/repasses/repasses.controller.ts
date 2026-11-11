@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { RepassesService } from './repasses.service';
 
 @ApiTags('repasses')
@@ -8,11 +10,11 @@ import { RepassesService } from './repasses.service';
 export class RepassesController {
     constructor(private readonly repassesService: RepassesService) { }
 
-    // Editar/excluir um repasse já registrado é exclusivo do ADMIN (correção administrativa).
-    // Registrar um NOVO repasse é permitido também a USER (o corretor registra o próprio repasse).
+    // Só a exclusão DEFINITIVA é exclusiva do ADMIN — criar, editar e excluir (soft-delete) um
+    // repasse são permitidos a USER e ADMIN (o corretor cuida dos próprios lançamentos).
     private exigirAdmin(req: any) {
         if (!req?.user || req.user.role !== 'ADMIN') {
-            throw new ForbiddenException('Acesso negado. Apenas ADMIN pode editar ou excluir repasses.');
+            throw new ForbiddenException('Acesso negado. Apenas ADMIN pode excluir um repasse definitivamente.');
         }
     }
 
@@ -35,23 +37,40 @@ export class RepassesController {
         return this.repassesService.buscarPorId(+id, req.user);
     }
 
+    @Get(':id/comprovante')
+    @ApiOperation({ summary: 'Baixar o comprovante anexado do repasse' })
+    async baixarComprovante(@Param('id') id: string, @Res() res: Response, @Req() req: any) {
+        const { buffer, contentType, contentDisposition } = await this.repassesService.baixarComprovante(+id, req.user);
+        res.set({ 'Content-Type': contentType, 'Content-Disposition': contentDisposition });
+        res.send(buffer);
+    }
+
     @Post()
-    @ApiOperation({ summary: 'Registrar um novo repasse (USER ou ADMIN)' })
-    criar(@Body() criarRepasseDto: any, @Req() req: any) {
-        return this.repassesService.criar(criarRepasseDto, req.user);
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiConsumes('multipart/form-data')
+    @ApiOperation({ summary: 'Registrar um novo repasse (USER ou ADMIN), com comprovante opcional' })
+    criar(@Body() dto: Record<string, string>, @UploadedFile() file: Express.Multer.File | undefined, @Req() req: any) {
+        return this.repassesService.criar(dto, file, req.user);
     }
 
     @Patch(':id')
-    @ApiOperation({ summary: 'Editar um repasse (ADMIN)' })
-    atualizar(@Param('id') id: string, @Body() atualizarRepasseDto: any, @Req() req: any) {
-        this.exigirAdmin(req);
-        return this.repassesService.atualizar(+id, atualizarRepasseDto, req.user);
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiConsumes('multipart/form-data')
+    @ApiOperation({ summary: 'Editar um repasse (USER ou ADMIN), com comprovante opcional' })
+    atualizar(@Param('id') id: string, @Body() dto: Record<string, string>, @UploadedFile() file: Express.Multer.File | undefined, @Req() req: any) {
+        return this.repassesService.atualizar(+id, dto, file, req.user);
     }
 
     @Delete(':id')
-    @ApiOperation({ summary: 'Excluir um repasse (ADMIN)' })
+    @ApiOperation({ summary: 'Excluir um repasse (USER ou ADMIN — soft-delete, preserva o histórico)' })
     remover(@Param('id') id: string, @Req() req: any) {
-        this.exigirAdmin(req);
         return this.repassesService.remover(+id, req.user);
+    }
+
+    @Delete(':id/hard')
+    @ApiOperation({ summary: 'Excluir definitivamente um repasse (ADMIN)' })
+    removerDefinitivo(@Param('id') id: string, @Req() req: any) {
+        this.exigirAdmin(req);
+        return this.repassesService.removerDefinitivo(+id, req.user);
     }
 }

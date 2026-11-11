@@ -19,8 +19,8 @@ export class ImoveisController {
     
     @Get()
     @ApiOperation({ summary: 'Listar imóveis' })
-    findAllImoveis(@Req() req: any) {
-        return this.imoveisService.findAllImoveis(req.user);
+    findAllImoveis(@Query('status') status: string, @Req() req: any) {
+        return this.imoveisService.findAllImoveis(req.user, status);
     }
 
     // --- HEALTH ---
@@ -58,6 +58,16 @@ export class ImoveisController {
         }
 
         return this.imoveisService.removeHardImovel(+id, req.user);
+    }
+
+    @Patch(':id/reativar')
+    @ApiOperation({ summary: 'Reativar imóvel inativado' })
+    reativarImovel(@Param('id') id: string, @Req() req: any) {
+        if (!req?.user || req.user.role !== 'ADMIN') {
+            throw new UnauthorizedException('Acesso negado. Apenas ADMIN pode realizar esta ação.');
+        }
+
+        return this.imoveisService.reativarImovel(+id, req.user);
     }
 
     // --- CONTRATOS ---
@@ -179,6 +189,12 @@ export class ImoveisController {
     @ApiOperation({ summary: 'Listar despesas de um imóvel (todos os contratos). ?emAberto=true filtra as em aberto' })
     findDespesasPorImovel(@Param('idImovel') idImovel: string, @Query('emAberto') emAberto: string, @Req() req: any) {
         return this.imoveisService.findDespesasPorImovel(+idImovel, emAberto, req.user);
+    }
+
+    @Patch('despesas/:id/competencia')
+    @ApiOperation({ summary: 'Corrigir o mês de referência (competência) de uma despesa já lançada' })
+    atualizarCompetenciaDespesa(@Param('id') id: string, @Body() dto: any, @Req() req: any) {
+        return this.imoveisService.atualizarCompetenciaDespesa(+id, dto, req.user);
     }
 
     @Patch('despesas/:id/pagamento')

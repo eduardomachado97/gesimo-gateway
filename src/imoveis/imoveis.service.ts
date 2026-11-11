@@ -46,9 +46,11 @@ export class ImoveisService {
         return data;
     }
     
-    async findAllImoveis(user: any) {
+    async findAllImoveis(user: any, status?: string) {
         const { data } = await firstValueFrom(
-            this.httpService.get(`${this.baseUrl}/imoveis`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+            this.httpService
+                .get(`${this.baseUrl}/imoveis`, { headers: this.getHeaders(user), params: status ? { status } : undefined })
+                .pipe(catchError(this.handleError))
         );
         return data;
     }
@@ -84,6 +86,13 @@ export class ImoveisService {
     async removeHardImovel(id: number, user: any) {
         const { data } = await firstValueFrom(
             this.httpService.delete(`${this.baseUrl}/imoveis/${id}/hard`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async reativarImovel(id: number, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.patch(`${this.baseUrl}/imoveis/${id}/reativar`, {}, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
         );
         return data;
     }
@@ -207,6 +216,13 @@ export class ImoveisService {
         const params = emAberto ? { emAberto } : {};
         const { data } = await firstValueFrom(
             this.httpService.get(`${this.baseUrl}/despesas/imovel/${idImovel}`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async atualizarCompetenciaDespesa(id: number, dto: any, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.patch(`${this.baseUrl}/despesas/${id}/competencia`, dto, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
         );
         return data;
     }
