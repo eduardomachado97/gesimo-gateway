@@ -147,6 +147,14 @@ export class ImoveisController {
         return this.imoveisService.listarReajustes(+id, req.user);
     }
 
+    @Get('contratos/:id/arquivo')
+    @ApiOperation({ summary: 'Baixar o PDF digitalizado do contrato' })
+    async downloadArquivoContrato(@Param('id') id: string, @Res() res: Response, @Req() req: any) {
+        const { buffer, contentType, contentDisposition } = await this.imoveisService.downloadArquivoContrato(+id, req.user);
+        res.set({ 'Content-Type': contentType, 'Content-Disposition': contentDisposition });
+        res.send(buffer);
+    }
+
 
     // --- DESPESAS ---
     @Post('despesas')
@@ -206,11 +214,8 @@ export class ImoveisController {
     @Get('despesas/:id/comprovante')
     @ApiOperation({ summary: 'Baixar comprovante de despesa' })
     async downloadComprovante(@Param('id') id: string, @Res() res: Response, @Req() req: any) {
-        const buffer = await this.imoveisService.downloadComprovante(+id, req.user);
-        res.set({
-            'Content-Type': 'application/octet-stream',
-            'Content-Disposition': `attachment; filename="comprovante-despesa-${id}.pdf"`,
-        });
+        const { buffer, contentType, contentDisposition } = await this.imoveisService.downloadComprovante(+id, req.user);
+        res.set({ 'Content-Type': contentType, 'Content-Disposition': contentDisposition });
         res.send(buffer);
     }
 

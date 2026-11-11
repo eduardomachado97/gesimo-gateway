@@ -166,6 +166,20 @@ export class ImoveisService {
         return data;
     }
 
+    async downloadArquivoContrato(id: number, user: any): Promise<{ buffer: Buffer; contentType: string; contentDisposition: string }> {
+        const response = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/contratos/${id}/arquivo`, {
+                headers: this.getHeaders(user),
+                responseType: 'arraybuffer',
+            }).pipe(catchError(this.handleError))
+        );
+        return {
+            buffer: Buffer.from(response.data),
+            contentType: String(response.headers['content-type'] || 'application/pdf'),
+            contentDisposition: String(response.headers['content-disposition'] || `attachment; filename="contrato-${id}.pdf"`),
+        };
+    }
+
     // --- DESPESAS ---
     async createDespesa(createDespesaDto: any, user: any) {
         const { data } = await firstValueFrom(
@@ -216,14 +230,21 @@ export class ImoveisService {
         return data;
     }
 
-    async downloadComprovante(id: number, user: any) {
+    async downloadComprovante(id: number, user: any): Promise<{ buffer: Buffer; contentType: string; contentDisposition: string }> {
         const response = await firstValueFrom(
-            this.httpService.get(`${this.baseUrl}/despesas/${id}/comprovante`, { 
+            this.httpService.get(`${this.baseUrl}/despesas/${id}/comprovante`, {
                 headers: this.getHeaders(user),
                 responseType: 'arraybuffer' // para baixar arquivo PDF/Buffer
             }).pipe(catchError(this.handleError))
         );
-        return response.data;
+        //Repassa o Content-Type/Content-Disposition decididos pelo microsserviço (que detecta o tipo
+        //real do arquivo pelos bytes — ver detectarTipoArquivo) em vez de fixar aqui no gateway, que
+        //não tem como saber se o comprovante é um PDF ou uma foto.
+        return {
+            buffer: Buffer.from(response.data),
+            contentType: String(response.headers['content-type'] || 'application/octet-stream'),
+            contentDisposition: String(response.headers['content-disposition'] || `attachment; filename="comprovante-despesa-${id}.pdf"`),
+        };
     }
 
     async removeDespesa(id: number, user: any) {
