@@ -33,6 +33,20 @@ export class RecibosController {
         res.send(buffer);
     }
 
+    @Get('locador/grupo/aluguel')
+    @ApiOperation({ summary: 'Prévia (JSON) da Prestação de Contas de um locador, num grupo, num mês (soma das lojas)' })
+    montarReciboGrupoLocador(@Query() query: Record<string, string>, @Req() req: any) {
+        return this.recibosService.montarRecibo('locador/grupo', query, req.user);
+    }
+
+    @Get('locador/grupo/aluguel/pdf')
+    @ApiOperation({ summary: 'Baixar a Prestação de Contas do grupo (locador) em PDF' })
+    async baixarPdfGrupoLocador(@Query() query: Record<string, string>, @Res() res: Response, @Req() req: any) {
+        const { buffer, nomeArquivo } = await this.recibosService.baixarPdf('locador/grupo', query, req.user);
+        definirHeaderDownload(res, nomeArquivo);
+        res.send(buffer);
+    }
+
     @Get('locatario/aluguel')
     @ApiOperation({ summary: 'Prévia (JSON) do Recibo de Aluguel de um locatário, num imóvel, num mês' })
     montarReciboLocatario(@Query() query: Record<string, string>, @Req() req: any) {

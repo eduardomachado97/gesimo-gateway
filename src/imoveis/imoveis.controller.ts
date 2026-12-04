@@ -70,6 +70,54 @@ export class ImoveisController {
         return this.imoveisService.reativarImovel(+id, req.user);
     }
 
+    // --- GRUPOS DE IMÓVEIS (Beta) ---
+    @Get('grupos')
+    @ApiOperation({ summary: 'Listar grupos de imóveis (com os IDs dos imóveis de cada um)' })
+    findAllGrupos(@Req() req: any) {
+        return this.imoveisService.findAllGrupos(req.user);
+    }
+
+    @Get('grupos/:id')
+    @ApiOperation({ summary: 'Buscar um grupo com os dados completos dos seus imóveis' })
+    findOneGrupo(@Param('id') id: string, @Req() req: any) {
+        return this.imoveisService.findOneGrupo(+id, req.user);
+    }
+
+    @Post('grupos')
+    @ApiOperation({ summary: 'Criar um grupo de imóveis' })
+    createGrupo(@Body() body: any, @Req() req: any) {
+        return this.imoveisService.createGrupo(body, req.user);
+    }
+
+    @Patch('grupos/:id')
+    @ApiOperation({ summary: 'Alterar nome e/ou imóveis de um grupo' })
+    updateGrupo(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        return this.imoveisService.updateGrupo(+id, body, req.user);
+    }
+
+    @Delete('grupos/:id')
+    @ApiOperation({ summary: 'Apagar um grupo (os imóveis não são apagados). ?encerrarContratos=true também encerra os contratos ativos deles' })
+    removeGrupo(
+        @Param('id') id: string,
+        @Query('encerrarContratos') encerrarContratos: string,
+        @Query('dataRescisao') dataRescisao: string,
+        @Req() req: any,
+    ) {
+        return this.imoveisService.removeGrupo(+id, { encerrarContratos, dataRescisao }, req.user);
+    }
+
+    @Post('grupos/:id/unificar-contratos')
+    @ApiOperation({ summary: 'Unificar contratos duplicados das lojas do grupo num só contrato compartilhado' })
+    unificarContratosDoGrupo(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        return this.imoveisService.unificarContratosDoGrupo(+id, body, req.user);
+    }
+
+    @Post('grupos/:id/encerrar-contratos')
+    @ApiOperation({ summary: 'Encerrar de uma vez todos os contratos ativos dos imóveis do grupo' })
+    encerrarContratosDoGrupo(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        return this.imoveisService.encerrarContratosDoGrupo(+id, body, req.user);
+    }
+
     // --- CONTRATOS ---
     @Post('contratos')
     @ApiOperation({ summary: 'Criar um contrato' })
@@ -78,20 +126,45 @@ export class ImoveisController {
     }
 
     @Get('contratos')
-    @ApiOperation({ summary: 'Listar contratos (filtros opcionais: idImovel, idLocatario, idLocador)' })
+    @ApiOperation({ summary: 'Listar contratos (filtros opcionais: idImovel, idLocatario, idLocador; status=INATIVO lista os apagados)' })
     findAllContratos(
         @Query('idImovel') idImovel: string,
         @Query('idLocatario') idLocatario: string,
         @Query('idLocador') idLocador: string,
+        @Query('status') status: string,
         @Req() req: any,
     ) {
-        return this.imoveisService.findAllContratos({ idImovel, idLocatario, idLocador }, req.user);
+        return this.imoveisService.findAllContratos({ idImovel, idLocatario, idLocador, status }, req.user);
     }
 
     @Get('contratos/:id')
     @ApiOperation({ summary: 'Buscar contrato por ID' })
     findOneContrato(@Param('id') id: string, @Req() req: any) {
         return this.imoveisService.findOneContrato(+id, req.user);
+    }
+
+    @Post('contratos/:id/locatarios')
+    @ApiOperation({ summary: 'Vincular mais um locatário (co-locatário) a um contrato' })
+    addLocatarioAoContrato(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        return this.imoveisService.addLocatarioAoContrato(+id, body, req.user);
+    }
+
+    @Delete('contratos/:id/locatarios/:idLocatario')
+    @ApiOperation({ summary: 'Desvincular um co-locatário do contrato' })
+    removeLocatarioDoContrato(@Param('id') id: string, @Param('idLocatario') idLocatario: string, @Req() req: any) {
+        return this.imoveisService.removeLocatarioDoContrato(+id, +idLocatario, req.user);
+    }
+
+    @Post('contratos/:id/imoveis')
+    @ApiOperation({ summary: 'Incluir mais um imóvel num contrato ativo (contrato compartilhado)' })
+    addImovelAoContrato(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        return this.imoveisService.addImovelAoContrato(+id, body, req.user);
+    }
+
+    @Delete('contratos/:id/imoveis/:idImovel')
+    @ApiOperation({ summary: 'Tirar um imóvel de um contrato compartilhado' })
+    removeImovelDoContrato(@Param('id') id: string, @Param('idImovel') idImovel: string, @Req() req: any) {
+        return this.imoveisService.removeImovelDoContrato(+id, +idImovel, req.user);
     }
 
     @Patch('contratos/:id/arquivo')
@@ -115,6 +188,84 @@ export class ImoveisController {
         @Req() req: any
     ) {
         return this.imoveisService.uploadContratoPdf(contratoId, file, req.user);
+    }
+
+    @Post('contratos/:id/aditivos')
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Cadastrar um aditivo (PDF + vigência) num contrato' })
+    @ApiConsumes('multipart/form-data')
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                file: { type: 'string', format: 'binary' },
+                dataInicio: { type: 'string', format: 'date' },
+                dataFim: { type: 'string', format: 'date' },
+                prorrogacao: { type: 'boolean' },
+            },
+        },
+    })
+    criarAditivo(
+        @Param('id') contratoId: string,
+        @Body() aditivoDto: { dataInicio: string; dataFim: string; prorrogacao?: string },
+        @UploadedFile() file: Express.Multer.File,
+        @Req() req: any
+    ) {
+        return this.imoveisService.criarAditivo(contratoId, aditivoDto, file, req.user);
+    }
+
+    @Patch('contratos/:id/aditivos/:idAditivo')
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Editar um aditivo (datas, prorrogação e/ou substituir o PDF)' })
+    @ApiConsumes('multipart/form-data')
+    atualizarAditivo(
+        @Param('id') contratoId: string,
+        @Param('idAditivo') idAditivo: string,
+        @Body() aditivoDto: { dataInicio?: string; dataFim?: string; prorrogacao?: string },
+        @UploadedFile() file: Express.Multer.File | undefined,
+        @Req() req: any
+    ) {
+        return this.imoveisService.atualizarAditivo(contratoId, idAditivo, aditivoDto, file, req.user);
+    }
+
+    @Delete('contratos/:id/aditivos/:idAditivo')
+    @ApiOperation({ summary: 'Excluir um aditivo (exclusão lógica)' })
+    inativarAditivo(@Param('id') contratoId: string, @Param('idAditivo') idAditivo: string, @Req() req: any) {
+        return this.imoveisService.inativarAditivo(contratoId, idAditivo, req.user);
+    }
+
+    @Delete('contratos/:id/aditivos/:idAditivo/hard')
+    @ApiOperation({ summary: 'Excluir definitivamente um aditivo (ADMIN)' })
+    removerAditivoDefinitivo(@Param('id') contratoId: string, @Param('idAditivo') idAditivo: string, @Req() req: any) {
+        if (!req?.user || req.user.role !== 'ADMIN') {
+            throw new UnauthorizedException('Acesso negado. Apenas ADMIN pode realizar esta ação.');
+        }
+
+        return this.imoveisService.removerAditivoDefinitivo(contratoId, idAditivo, req.user);
+    }
+
+    @Patch('contratos/:id/reativar')
+    @ApiOperation({ summary: 'Reativar um contrato apagado (ADMIN)' })
+    reativarContrato(@Param('id') id: string, @Req() req: any) {
+        if (!req?.user || req.user.role !== 'ADMIN') {
+            throw new UnauthorizedException('Acesso negado. Apenas ADMIN pode realizar esta ação.');
+        }
+
+        return this.imoveisService.reativarContrato(+id, req.user);
+    }
+
+    @Delete('contratos/:id')
+    @ApiOperation({ summary: 'Excluir um contrato (exclusão lógica; libera o imóvel)' })
+    removeContrato(@Param('id') id: string, @Req() req: any) {
+        return this.imoveisService.removeContrato(+id, req.user);
+    }
+
+    @Get('contratos/:id/aditivos/:idAditivo/arquivo')
+    @ApiOperation({ summary: 'Baixar o PDF de um aditivo do contrato' })
+    async downloadArquivoAditivo(@Param('id') id: string, @Param('idAditivo') idAditivo: string, @Res() res: Response, @Req() req: any) {
+        const { buffer, contentType, contentDisposition } = await this.imoveisService.downloadArquivoAditivo(+id, +idAditivo, req.user);
+        res.set({ 'Content-Type': contentType, 'Content-Disposition': contentDisposition });
+        res.send(buffer);
     }
 
     @Patch('contratos/:id/dados')
@@ -173,6 +324,12 @@ export class ImoveisController {
         return this.imoveisService.createDespesa(createDespesaDto, req.user);
     }
 
+    @Post('despesas/grupo')
+    @ApiOperation({ summary: 'Lançar uma despesa comum a vários imóveis de um grupo (uma por imóvel, mesmo valor)' })
+    createDespesaGrupo(@Body() body: any, @Req() req: any) {
+        return this.imoveisService.createDespesaGrupo(body, req.user);
+    }
+
     @Post('despesas/parceladas')
     @ApiOperation({ summary: 'Lançar um valor total já dividido em várias parcelas (ex.: IPTU em 10x)' })
     createDespesaParcelada(@Body() criarDespesaParceladaDto: any, @Req() req: any) {
@@ -189,6 +346,12 @@ export class ImoveisController {
     @ApiOperation({ summary: 'Listar despesas de um imóvel (todos os contratos). ?emAberto=true filtra as em aberto' })
     findDespesasPorImovel(@Param('idImovel') idImovel: string, @Query('emAberto') emAberto: string, @Req() req: any) {
         return this.imoveisService.findDespesasPorImovel(+idImovel, emAberto, req.user);
+    }
+
+    @Patch('despesas/:id')
+    @ApiOperation({ summary: 'Corrigir os dados (descrição, valor, tipo, vencimento, competência) de uma despesa já lançada' })
+    atualizarDespesa(@Param('id') id: string, @Body() dto: any, @Req() req: any) {
+        return this.imoveisService.atualizarDespesa(+id, dto, req.user);
     }
 
     @Patch('despesas/:id/competencia')
@@ -276,6 +439,38 @@ export class ImoveisController {
         return this.imoveisService.gerarMemoriaCalculo(dto, req.user);
     }
 
+    // Memória de cálculo do GRUPO: rotas com mais segmentos, declaradas antes de 'memoria-calculo/:id'
+    @Get('memoria-calculo/grupo/:idGrupo/preparacao')
+    @ApiOperation({ summary: 'Dados para montar a tela de geração da memória de cálculo de um grupo' })
+    prepararMemoriaGrupo(@Param('idGrupo') idGrupo: string, @Query('competencia') competencia: string, @Req() req: any) {
+        return this.imoveisService.prepararMemoriaGrupo(+idGrupo, competencia, req.user);
+    }
+
+    @Get('memoria-calculo/grupo/:idGrupo/historico')
+    @ApiOperation({ summary: 'Listar as memórias de cálculo já geradas para um grupo' })
+    listarMemoriasGrupo(@Param('idGrupo') idGrupo: string, @Req() req: any) {
+        return this.imoveisService.listarMemoriasGrupo(+idGrupo, req.user);
+    }
+
+    @Post('memoria-calculo/grupo')
+    @ApiOperation({ summary: 'Gerar (ou reutilizar) a memória de cálculo de um grupo num mês' })
+    gerarMemoriaGrupo(@Body() dto: any, @Req() req: any) {
+        return this.imoveisService.gerarMemoriaGrupo(dto, req.user);
+    }
+
+    @Get('memoria-calculo/grupo/documento/:id/excel')
+    @ApiOperation({ summary: 'Baixar a memória de cálculo do grupo em Excel (.xlsx)' })
+    async baixarMemoriaGrupoExcel(@Param('id') id: string, @Res() res: Response, @Req() req: any) {
+        const { buffer, nomeArquivo } = await this.imoveisService.baixarMemoriaGrupoExcel(+id, req.user);
+
+        const nomeArquivoAscii = nomeArquivo.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        res.set({
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': `attachment; filename="${nomeArquivoAscii}"; filename*=UTF-8''${encodeURIComponent(nomeArquivo)}`,
+        });
+        res.send(buffer);
+    }
+
     @Get('memoria-calculo/:id')
     @ApiOperation({ summary: 'Buscar uma memória de cálculo já gerada' })
     buscarMemoriaCalculo(@Param('id') id: string, @Req() req: any) {
@@ -303,6 +498,25 @@ export class ImoveisController {
     @ApiOperation({ summary: 'Prévia (JSON) do Informe de Rendimentos de um locador, num imóvel, num ano' })
     montarInformeRendimentos(@Query() query: Record<string, string>, @Req() req: any) {
         return this.imoveisService.montarInformeRendimentos(query, req.user);
+    }
+
+    @Get('informe-rendimentos/grupo')
+    @ApiOperation({ summary: 'Prévia (JSON) do Informe de Rendimentos de um locador, num grupo de imóveis, num ano' })
+    montarInformeRendimentosGrupo(@Query() query: Record<string, string>, @Req() req: any) {
+        return this.imoveisService.montarInformeRendimentos(query, req.user, '/grupo');
+    }
+
+    @Get('informe-rendimentos/grupo/pdf')
+    @ApiOperation({ summary: 'Baixar o Informe de Rendimentos do grupo em PDF' })
+    async baixarInformeRendimentosGrupoPdf(@Query() query: Record<string, string>, @Res() res: Response, @Req() req: any) {
+        const { buffer, nomeArquivo } = await this.imoveisService.baixarInformeRendimentosPdf(query, req.user, '/grupo');
+
+        const nomeArquivoAscii = nomeArquivo.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        res.set({
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename="${nomeArquivoAscii}"; filename*=UTF-8''${encodeURIComponent(nomeArquivo)}`,
+        });
+        res.send(buffer);
     }
 
     @Get('informe-rendimentos/pdf')

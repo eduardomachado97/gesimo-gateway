@@ -7,6 +7,9 @@ import { catchError, firstValueFrom, throwError } from 'rxjs';
 //resolve o interop corretamente.
 import FormData from 'form-data';
 
+//Campos de texto do multipart de aditivo (datas AAAA-MM-DD; prorrogacao chega como string pelo multipart).
+type AditivoDto = { dataInicio: string; dataFim: string; prorrogacao?: string | boolean };
+
 @Injectable()
 export class ImoveisService {
     private baseUrl: string;
@@ -105,13 +108,101 @@ export class ImoveisService {
         return data;
     }
 
-    async findAllContratos(filtros: { idImovel?: string; idLocatario?: string; idLocador?: string }, user: any) {
+    async findAllContratos(filtros: { idImovel?: string; idLocatario?: string; idLocador?: string; status?: string }, user: any) {
         // Só repassa os filtros que vieram preenchidos
         const params = Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor !== undefined && valor !== ''));
         const { data } = await firstValueFrom(
             this.httpService.get(`${this.baseUrl}/contratos`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
         );
         return data;
+    }
+
+    async findAllGrupos(user: any) {
+        const response = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/grupos`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async findOneGrupo(id: number, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/grupos/${id}`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async createGrupo(body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/grupos`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async updateGrupo(id: number, body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.patch(`${this.baseUrl}/grupos/${id}`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async removeGrupo(id: number, opcoes: { encerrarContratos?: string; dataRescisao?: string }, user: any) {
+        const params: Record<string, string> = {};
+        if (opcoes.encerrarContratos) params.encerrarContratos = opcoes.encerrarContratos;
+        if (opcoes.dataRescisao) params.dataRescisao = opcoes.dataRescisao;
+
+        const response = await firstValueFrom(
+            this.httpService.delete(`${this.baseUrl}/grupos/${id}`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async unificarContratosDoGrupo(id: number, body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/grupos/${id}/unificar-contratos`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async encerrarContratosDoGrupo(id: number, body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/grupos/${id}/encerrar-contratos`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async addImovelAoContrato(id: number, body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/contratos/${id}/imoveis`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async removeImovelDoContrato(id: number, idImovel: number, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.delete(`${this.baseUrl}/contratos/${id}/imoveis/${idImovel}`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async createDespesaGrupo(body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/despesas/grupo`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async addLocatarioAoContrato(id: number, body: any, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/contratos/${id}/locatarios`, body, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
+    }
+
+    async removeLocatarioDoContrato(id: number, idLocatario: number, user: any) {
+        const response = await firstValueFrom(
+            this.httpService.delete(`${this.baseUrl}/contratos/${id}/locatarios/${idLocatario}`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return response.data;
     }
 
     async findOneContrato(id: number, user: any) {
@@ -175,6 +266,84 @@ export class ImoveisService {
         return data;
     }
 
+    async criarAditivo(contratoId: string, aditivoDto: AditivoDto, file: Express.Multer.File, user: any) {
+        const formData = new FormData();
+        //O arquivo é opcional aqui só para o erro de "sem arquivo" vir do microsserviço, com a mensagem de lá
+        if (file) {
+            formData.append('file', file.buffer, { filename: file.originalname || 'aditivo.pdf', contentType: file.mimetype });
+        }
+        formData.append('dataInicio', aditivoDto?.dataInicio ?? '');
+        formData.append('dataFim', aditivoDto?.dataFim ?? '');
+        if (aditivoDto?.prorrogacao !== undefined) formData.append('prorrogacao', String(aditivoDto.prorrogacao));
+
+        const { data } = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/contratos/${contratoId}/aditivos`, formData, {
+                headers: this.getHeaders(user, formData.getHeaders())
+            }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    //Edição parcial: só os campos enviados (e o PDF, se houver) viajam; o microsserviço aplica só o que veio.
+    async atualizarAditivo(contratoId: string, idAditivo: string, aditivoDto: Partial<AditivoDto>, file: Express.Multer.File | undefined, user: any) {
+        const formData = new FormData();
+        if (file) {
+            formData.append('file', file.buffer, { filename: file.originalname || 'aditivo.pdf', contentType: file.mimetype });
+        }
+        for (const campo of ['dataInicio', 'dataFim', 'prorrogacao'] as const) {
+            if (aditivoDto?.[campo] !== undefined) formData.append(campo, String(aditivoDto[campo]));
+        }
+
+        const { data } = await firstValueFrom(
+            this.httpService.patch(`${this.baseUrl}/contratos/${contratoId}/aditivos/${idAditivo}`, formData, {
+                headers: this.getHeaders(user, formData.getHeaders())
+            }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async inativarAditivo(contratoId: string, idAditivo: string, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.delete(`${this.baseUrl}/contratos/${contratoId}/aditivos/${idAditivo}`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async removerAditivoDefinitivo(contratoId: string, idAditivo: string, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.delete(`${this.baseUrl}/contratos/${contratoId}/aditivos/${idAditivo}/hard`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async reativarContrato(id: number, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.patch(`${this.baseUrl}/contratos/${id}/reativar`, {}, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async removeContrato(id: number, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.delete(`${this.baseUrl}/contratos/${id}`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async downloadArquivoAditivo(id: number, idAditivo: number, user: any): Promise<{ buffer: Buffer; contentType: string; contentDisposition: string }> {
+        const response = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/contratos/${id}/aditivos/${idAditivo}/arquivo`, {
+                headers: this.getHeaders(user),
+                responseType: 'arraybuffer',
+            }).pipe(catchError(this.handleError))
+        );
+        return {
+            buffer: Buffer.from(response.data),
+            contentType: String(response.headers['content-type'] || 'application/pdf'),
+            contentDisposition: String(response.headers['content-disposition'] || `attachment; filename="aditivo-${idAditivo}.pdf"`),
+        };
+    }
+
     async downloadArquivoContrato(id: number, user: any): Promise<{ buffer: Buffer; contentType: string; contentDisposition: string }> {
         const response = await firstValueFrom(
             this.httpService.get(`${this.baseUrl}/contratos/${id}/arquivo`, {
@@ -216,6 +385,13 @@ export class ImoveisService {
         const params = emAberto ? { emAberto } : {};
         const { data } = await firstValueFrom(
             this.httpService.get(`${this.baseUrl}/despesas/imovel/${idImovel}`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async atualizarDespesa(id: number, dto: any, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.patch(`${this.baseUrl}/despesas/${id}`, dto, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
         );
         return data;
     }
@@ -305,6 +481,45 @@ export class ImoveisService {
         return data;
     }
 
+    async prepararMemoriaGrupo(idGrupo: number, competencia: string, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/memoria-calculo/grupo/${idGrupo}/preparacao`, {
+                headers: this.getHeaders(user), params: { competencia },
+            }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async listarMemoriasGrupo(idGrupo: number, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/memoria-calculo/grupo/${idGrupo}/historico`, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async gerarMemoriaGrupo(dto: any, user: any) {
+        const { data } = await firstValueFrom(
+            this.httpService.post(`${this.baseUrl}/memoria-calculo/grupo`, dto, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
+        );
+        return data;
+    }
+
+    async baixarMemoriaGrupoExcel(id: number, user: any): Promise<{ buffer: Buffer; nomeArquivo: string }> {
+        const response = await firstValueFrom(
+            this.httpService.get(`${this.baseUrl}/memoria-calculo/grupo/documento/${id}/excel`, {
+                headers: this.getHeaders(user), responseType: 'arraybuffer',
+            }).pipe(catchError(this.handleError))
+        );
+
+        const disposicao: string = response.headers['content-disposition'] || '';
+        const nomeArquivoUtf8 = disposicao.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+        const nomeArquivo = nomeArquivoUtf8
+            ? decodeURIComponent(nomeArquivoUtf8)
+            : disposicao.match(/filename="(.+)"/)?.[1] || `memoria-calculo-grupo-${id}.xlsx`;
+
+        return { buffer: Buffer.from(response.data), nomeArquivo };
+    }
+
     async gerarMemoriaCalculo(dto: any, user: any) {
         const { data } = await firstValueFrom(
             this.httpService.post(`${this.baseUrl}/memoria-calculo`, dto, { headers: this.getHeaders(user) }).pipe(catchError(this.handleError))
@@ -337,16 +552,17 @@ export class ImoveisService {
     }
 
     // --- INFORME DE RENDIMENTOS ---
-    async montarInformeRendimentos(params: Record<string, string>, user: any) {
+    //"sufixo" '/grupo' troca o informe por imóvel pelo do grupo de imóveis (mesmo contrato de resposta)
+    async montarInformeRendimentos(params: Record<string, string>, user: any, sufixo = '') {
         const { data } = await firstValueFrom(
-            this.httpService.get(`${this.baseUrl}/informe-rendimentos`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
+            this.httpService.get(`${this.baseUrl}/informe-rendimentos${sufixo}`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
         );
         return data;
     }
 
-    async baixarInformeRendimentosPdf(params: Record<string, string>, user: any): Promise<{ buffer: Buffer; nomeArquivo: string }> {
+    async baixarInformeRendimentosPdf(params: Record<string, string>, user: any, sufixo = ''): Promise<{ buffer: Buffer; nomeArquivo: string }> {
         const response = await firstValueFrom(
-            this.httpService.get(`${this.baseUrl}/informe-rendimentos/pdf`, {
+            this.httpService.get(`${this.baseUrl}/informe-rendimentos${sufixo}/pdf`, {
                 headers: this.getHeaders(user), params, responseType: 'arraybuffer',
             }).pipe(catchError(this.handleError))
         );

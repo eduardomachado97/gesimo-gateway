@@ -37,14 +37,14 @@ export class RecibosService {
         };
     }
 
-    async montarRecibo(publico: 'locador' | 'locatario', params: Record<string, string>, user: any) {
+    async montarRecibo(publico: 'locador' | 'locatario' | 'locador/grupo', params: Record<string, string>, user: any) {
         const { data } = await firstValueFrom(
             this.httpService.get(`${this.baseUrl}/${publico}/aluguel`, { headers: this.getHeaders(user), params }).pipe(catchError(this.handleError))
         );
         return data;
     }
 
-    async baixarPdf(publico: 'locador' | 'locatario', params: Record<string, string>, user: any): Promise<{ buffer: Buffer; nomeArquivo: string }> {
+    async baixarPdf(publico: 'locador' | 'locatario' | 'locador/grupo', params: Record<string, string>, user: any): Promise<{ buffer: Buffer; nomeArquivo: string }> {
         const response = await firstValueFrom(
             this.httpService
                 .get(`${this.baseUrl}/${publico}/aluguel/pdf`, { headers: this.getHeaders(user), params, responseType: 'arraybuffer' })
